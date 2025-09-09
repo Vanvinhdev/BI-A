@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hệ thống gộp nợ Bi-a 3 người</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    table { border-collapse: collapse; margin-bottom: 20px; }
+    td, th { border: 1px solid #ccc; padding: 8px; text-align: center; }
+    input { width: 50px; }
+    button { padding: 8px 12px; font-size: 16px; margin-right: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Hệ thống gộp nợ Bi-a 3 người</h1>
+
+  <p>Nhập số điểm nợ giữa các người chơi:</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Người nợ \ Người thắng</th>
+        <th>VINH</th>
+        <th>HUNG</th>
+        <th>QUAN</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>VINH</td>
+        <td>0</td>
+        <td><input type="number" id="AtoB" placeholder="0"></td>
+        <td><input type="number" id="AtoC" placeholder="0"></td>
+      </tr>
+      <tr>
+        <td>HUNG</td>
+        <td><input type="number" id="BtoA" placeholder="0"></td>
+        <td>0</td>
+        <td><input type="number" id="BtoC" placeholder="0"></td>
+      </tr>
+      <tr>
+        <td>QUAN</td>
+        <td><input type="number" id="CtoA" placeholder="0"></td>
+        <td><input type="number" id="CtoB" placeholder="0"></td>
+        <td>0</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <button onclick="processDebts()">Tính nợ ròng</button>
+  <button onclick="resetDebts()">Reset</button>
+
+  <h2>Kết quả:</h2>
+  <pre id="result"></pre>
+
+  <script>
+    // Load dữ liệu từ localStorage
+    window.onload = function() {
+      const savedDebts = localStorage.getItem('debts');
+      if (savedDebts) {
+        const debts = JSON.parse(savedDebts);
+        document.getElementById('AtoB').value = debts.A.B;
+        document.getElementById('AtoC').value = debts.A.C;
+        document.getElementById('BtoA').value = debts.B.A;
+        document.getElementById('BtoC').value = debts.B.C;
+        document.getElementById('CtoA').value = debts.C.A;
+        document.getElementById('CtoB').value = debts.C.B;
+      }
+    }
+
+    function processDebts() {
+      let debts = {
+        VINH: { HUNG: Number(document.getElementById('AtoB').value) || 0, QUAN: Number(document.getElementById('AtoC').value) || 0 },
+        HUNG: { VINH: Number(document.getElementById('BtoA').value) || 0, QUAN: Number(document.getElementById('BtoC').value) || 0 },
+        QUAN: { VINH: Number(document.getElementById('CtoA').value) || 0, HUNG: Number(document.getElementById('CtoB').value) || 0 }
+      };
+
+      localStorage.setItem('debts', JSON.stringify(debts));
+
+      // Gộp nợ
+      function settleDebts(debts) {
+        for (let debtor in debts) {
+          for (let intermediary in debts[debtor]) {
+            let amountToIntermediary = debts[debtor][intermediary];
+            if (amountToIntermediary > 0) {
+              for (let creditor in debts[intermediary]) {
+                let intermediaryOwes = debts[intermediary][creditor];
+                if (intermediaryOwes > 0) {
+                  let transfer = Math.min(amountToIntermediary, intermediaryOwes);
+                  debts[debtor][creditor] = (debts[debtor][creditor] || 0) + transfer;
+                  debts[debtor][intermediary] -= transfer;
+                  debts[intermediary][creditor] -= transfer;
+                }
+              }
+            }
+          }
+        }
+        return debts;
+      }
+
+      const newDebts = settleDebts(debts);
+
+      // Tính nợ ròng mỗi người: tổng được trừ tổng nợ
+      const players = ['VINH', 'HUNG', 'QUAN'];
+      let net = { VINH: 0, HUNG: 0, QUAN: 0 };
+
+      players.forEach(p => {
+        // Tổng được
+        let totalReceived = players.reduce((sum, other) => sum + (newDebts[other][p] || 0), 0);
+        // Tổng nợ
+        let totalOwe = Object.values(newDebts[p]).reduce((sum, v) => sum + v, 0);
+        net[p] = totalReceived - totalOwe;
+      });
+
+      // Tìm người có nợ ròng dương nhiều nhất
+      let maxPlayer = players[0];
+      players.forEach(p => {
+        if (net[p] > net[maxPlayer]) maxPlayer = p;
+      });
+
+      // Hiển thị kết quả
+      let resultText = `Nợ ròng từng người:\n`;
+      players.forEach(p => {
+        resultText += `${p}: ${net[p]} điểm\n`;
+      });
+      resultText += `\nNgười có số dư dương nhiều nhất: ${maxPlayer} (${net[maxPlayer]} điểm)`;
+
+      document.getElementById('result').textContent = resultText;
+    }
+
+    function resetDebts() {
+      localStorage.removeItem('debts');
+      ['AtoB','AtoC','BtoA','BtoC','CtoA','CtoB'].forEach(id => document.getElementById(id).value='');
+      document.getElementById('result').textContent = '';
+    }
+  </script>
+</body>
+</html>
